@@ -97,12 +97,20 @@ void AddTransaction()
 
     Console.Write("Enter transaction ID: ");
 
-    if (!int.TryParse(Console.ReadLine(), out int id) || id <= 0)
-    {
-        Console.WriteLine("Invalid transaction ID. Enter a positive whole number.");
-        Pause();
-        return;
-    }
+if (!int.TryParse(Console.ReadLine(), out int id) || id <= 0)
+{
+    Console.WriteLine("Invalid transaction ID. Enter a positive whole number.");
+    Pause();
+    return;
+}
+
+// Check whether this transaction ID already exists.
+if (repository.GetById(id) != null)
+{
+    Console.WriteLine("A transaction with this ID already exists.");
+    Pause();
+    return;
+}
 
     Console.Write("Enter amount: ");
 
@@ -257,7 +265,6 @@ void FindTransaction()
 
     Pause();
 }
-
 
 void EditTransaction()
 {
@@ -443,7 +450,6 @@ void ShowFinancialSummary()
         return;
     }
 
-
     Console.WriteLine("Select currency for the summary:");
 
     CurrencyCode[] currencies = Enum.GetValues<CurrencyCode>();
@@ -494,13 +500,15 @@ async Task ConvertCurrency()
     Console.WriteLine();
     Console.WriteLine("=== Currency Conversion ===");
 
-    Console.Write("Enter amount: ");
-    if (!decimal.TryParse(Console.ReadLine(), out decimal amount))
-    {
-        Console.WriteLine("Invalid amount.");
-        Pause();
-        return;
-    }
+   Console.Write("Enter amount: ");
+
+if (!decimal.TryParse(Console.ReadLine(), out decimal amount)
+    || amount <= 0)
+{
+    Console.WriteLine("Invalid amount. Enter a number greater than zero.");
+    Pause();
+    return;
+}
 
     Console.Write("Enter source currency (e.g. NGN, USD, GBP): ");
     string fromInput = Console.ReadLine()!.Trim().ToUpperInvariant();
@@ -508,12 +516,16 @@ async Task ConvertCurrency()
     Console.Write("Enter target currency (e.g. NGN, USD, GBP): ");
     string toInput = Console.ReadLine()!.Trim().ToUpperInvariant();
 
-    if (!Enum.TryParse<CurrencyCode>(fromInput, true, out var fromCurrency))
-    {
-        Console.WriteLine("Invalid source currency.");
-        Pause();
-        return;
-    }
+    if (!Enum.TryParse<CurrencyCode>(
+        fromInput,
+        true,
+        out var fromCurrency)
+    || !Enum.IsDefined(fromCurrency))
+{
+    Console.WriteLine("Invalid source currency.");
+    Pause();
+    return;
+}
 
     if (!Enum.TryParse<CurrencyCode>(toInput, true, out var toCurrency))
     {
@@ -559,10 +571,25 @@ void ShowMonthlySummary()
     Console.WriteLine("=== Monthly Financial Summary ===");
 
     Console.Write("Enter year: ");
-    int year = int.Parse(Console.ReadLine()!);
 
+if (!int.TryParse(Console.ReadLine(), out int year)
+    || year < 1
+    || year > 9999)
+{
+    Console.WriteLine("Invalid year. Enter a valid year.");
+    Pause();
+    return;
+}
     Console.Write("Enter month (1-12): ");
-    int month = int.Parse(Console.ReadLine()!);
+
+if (!int.TryParse(Console.ReadLine(), out int month)
+    || month < 1
+    || month > 12)
+{
+    Console.WriteLine("Invalid month. Enter a number from 1 to 12.");
+    Pause();
+    return;
+}
     Console.Write("Enter currency (NGN, USD, GBP, EUR): ");
     string currencyInput = Console.ReadLine()!.ToUpper();
 
@@ -612,7 +639,6 @@ void ShowMonthlySummary()
     Console.WriteLine($"Total Expenses: {currencySymbol}{expenses:N2}");
     Console.WriteLine($"Balance:        {currencySymbol}{balance:N2}");
     Console.WriteLine($"Savings Rate:   {savingsRate:F2}%");
-
 
     Pause();
 }

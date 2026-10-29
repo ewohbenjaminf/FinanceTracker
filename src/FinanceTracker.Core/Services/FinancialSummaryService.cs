@@ -11,6 +11,25 @@ public class FinancialSummaryService
             .Where(transaction => transaction.Type == TransactionType.Income)
             .Sum(transaction => transaction.Amount);
     }
+public List<CategorySpendingReport> GetSpendingByCategory(
+    List<Transaction> transactions)
+{
+    return transactions
+        .Where(transaction => transaction.Type == TransactionType.Expense)
+        .GroupBy(transaction => new
+        {
+            transaction.Category,
+            transaction.Currency
+        })
+        .Select(group => new CategorySpendingReport
+        {
+            Category = group.Key.Category,
+            Currency = group.Key.Currency,
+            TotalSpent = group.Sum(transaction => transaction.Amount)
+        })
+        .OrderByDescending(report => report.TotalSpent)
+        .ToList();
+}
 
     public decimal CalculateTotalExpenses(List<Transaction> transactions)
     {
