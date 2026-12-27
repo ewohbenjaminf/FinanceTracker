@@ -1,3 +1,4 @@
+
 using FinanceTracker.Core.Interfaces;
 using FinanceTracker.Core.Models;
 
@@ -14,26 +15,29 @@ public class InMemoryTransactionRepository : ITransactionRepository
 
     public List<Transaction> GetAll()
     {
-        return _transactions;
+        return _transactions.ToList();
     }
 
     public Transaction? GetById(int id)
     {
-        return _transactions.FirstOrDefault(transaction => transaction.Id == id);
+        return _transactions.FirstOrDefault(
+            transaction => transaction.Id == id);
     }
-public void Update(Transaction transaction)
-{
-    int index = _transactions.FindIndex(
-        existing => existing.Id == transaction.Id);
 
-    if (index == -1)
+    public void Update(Transaction transaction)
     {
-        throw new InvalidOperationException(
-            $"Transaction with ID {transaction.Id} was not found.");
+        int index = _transactions.FindIndex(
+            existing => existing.Id == transaction.Id);
+
+        if (index == -1)
+        {
+            throw new InvalidOperationException(
+                $"Transaction with ID {transaction.Id} was not found.");
+        }
+
+        _transactions[index] = transaction;
     }
 
-    _transactions[index] = transaction;
-}
     public void Delete(int id)
     {
         var transaction = GetById(id);

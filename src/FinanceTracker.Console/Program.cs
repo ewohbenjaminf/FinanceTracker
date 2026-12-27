@@ -11,6 +11,12 @@ var repository = new JsonTransactionRepository(
         "transactions.json"));
 var summaryService = new FinancialSummaryService();
 
+var budgetRepository = new JsonBudgetRepository(
+    Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "FinanceTracker",
+        "budgets.json"));
+
 var httpClient = new HttpClient
 {
     BaseAddress = new Uri("https://api.frankfurter.dev/")
@@ -642,16 +648,80 @@ if (!int.TryParse(Console.ReadLine(), out int month)
 
     Pause();
 }
+
 void ShowBudgetManagement()
 {
+    while (true)
+    {
+        Console.WriteLine();
+        Console.WriteLine("=== Budget Management ===");
+        Console.WriteLine("1. Create Budget");
+        Console.WriteLine("2. View Budgets");
+        Console.WriteLine("3. Update Budget");
+        Console.WriteLine("4. Delete Budget");
+        Console.WriteLine("5. Return to Main Menu");
+        Console.Write("Select an option: ");
+
+        string choice = Console.ReadLine()?.Trim() ?? "";
+
+        switch (choice)
+        {
+            case "1":
+                CreateBudget();
+                break;
+
+            case "2":
+                ViewBudgets();
+                break;
+
+            case "3":
+                UpdateBudget();
+                break;
+
+            case "4":
+                DeleteBudget();
+                break;
+
+            case "5":
+                return;
+
+            default:
+                Console.WriteLine("Invalid selection.");
+                Pause();
+                break;
+        }
+    }
+}
+
+void CreateBudget()
+{
     Console.WriteLine();
-    Console.WriteLine("=== Budget Management ===");
+    Console.WriteLine("=== Create Monthly Budget ===");
 
-    Console.Write("Enter monthly budget: ");
+    Console.Write("Enter year: ");
 
-    if (!decimal.TryParse(
-        Console.ReadLine(),
-        out decimal budget) || budget <= 0)
+    if (!int.TryParse(Console.ReadLine(), out int year)
+        || year < 1 || year > 9999)
+    {
+        Console.WriteLine("Invalid year.");
+        Pause();
+        return;
+    }
+
+    Console.Write("Enter month (1-12): ");
+
+    if (!int.TryParse(Console.ReadLine(), out int month)
+        || month < 1 || month > 12)
+    {
+        Console.WriteLine("Invalid month.");
+        Pause();
+        return;
+    }
+
+    Console.Write("Enter budget amount: ");
+
+    if (!decimal.TryParse(Console.ReadLine(), out decimal amount)
+        || amount <= 0)
     {
         Console.WriteLine("Invalid budget amount.");
         Pause();
@@ -659,67 +729,169 @@ void ShowBudgetManagement()
     }
 
     Console.Write("Enter currency (NGN, USD, GBP, EUR): ");
-    string currencyInput =
-        Console.ReadLine()!.Trim().ToUpperInvariant();
+
+    string currencyInput = Console.ReadLine()?.Trim() ?? "";
 
     if (!Enum.TryParse<CurrencyCode>(
-        currencyInput,
-        true,
-        out var budgetCurrency))
+        currencyInput, true, out var currency)
+        || !Enum.IsDefined(currency))
     {
         Console.WriteLine("Invalid currency.");
         Pause();
         return;
     }
 
-       var currentMonth = DateTime.Now.Month;
-    var currentYear = DateTime.Now.Year;
+    var budget = new Budget
+    {
+        Year = year,
+        Month = month,
+        Amount = amount,
+        Currency = currency
+    };
 
-    var transactions = repository.GetAll()
-        .Where(t =>
-            t.Currency == budgetCurrency &&
-            t.Date.Month == currentMonth &&
-            t.Date.Year == currentYear)
-        .ToList();
-
-    var budgetService = new BudgetService();
-
-    decimal expenses =
-        budgetService.CalculateTotalExpenses(transactions);
-
-    decimal remaining =
-        budgetService.CalculateRemainingBudget(
-            budget,
-            transactions);
-
-    decimal percentageUsed =
-        budgetService.CalculatePercentageUsed(
-            budget,
-            transactions);
-
-    string status =
-        budgetService.GetBudgetStatus(
-            budget,
-            transactions);
-
-    Console.WriteLine();
-    Console.WriteLine(
-        $"Monthly Budget:   {budget:N2} {budgetCurrency}");
-
-    Console.WriteLine(
-        $"Total Expenses:   {expenses:N2} {budgetCurrency}");
-
-    Console.WriteLine(
-        $"Remaining:        {remaining:N2} {budgetCurrency}");
-
-    Console.WriteLine(
-        $"Budget Used:      {percentageUsed:F2}%");
-
-    Console.WriteLine(
-        $"Status:           {status}");
+    try
+    {
+        budgetRepository.Add(budget);
+        Console.WriteLine("Budget created successfully.");
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.WriteLine(ex.Message);
+    }
 
     Pause();
 }
+
+void ViewBudgets()
+{
+    Console.WriteLine();
+    Console.WriteLine("=== Saved Budgets ===");
+
+    var budgets = budgetRepository.GetAll();
+
+    if (budgets.Count == 0)
+    {
+        Console.WriteLine("No budgets found.");
+        Pause();
+        return;
+    }
+
+    foreach (var budget in budgets.OrderBy(b => b.Year).ThenBy(b => b.Month))
+    {
+        Console.WriteLine(
+            $"{budget.Year}-{budget.Month:D2} | " +
+            $"{FormatTransactionAmount(budget.Amount, budget.Currency)}");
+    }
+
+    Pause();
+}
+
+void UpdateBudget()
+{
+    Console.WriteLine();
+    Console.WriteLine("=== Update Budget ===");
+
+    if (!TryGetBudgetPeriod(out int year, out int month, out CurrencyCode currency))
+    {
+        Pause();
+        return;
+    }
+
+    var budget = budgetRepository.GetByMonthAndYear(month, year, currency);
+
+    if (budget == null)
+    {
+        Console.WriteLine("Budget not found.");
+        Pause();
+        return;
+    }
+
+    Console.WriteLine($"Current amount: {FormatTransactionAmount(budget.Amount, currency)}");
+    Console.Write("Enter new budget amount: ");
+
+    if (!decimal.TryParse(Console.ReadLine(), out decimal newAmount)
+        || newAmount <= 0)
+    {
+        Console.WriteLine("Invalid budget amount.");
+        Pause();
+        return;
+    }
+
+    budget.Amount = newAmount;
+    budgetRepository.Update(budget);
+
+    Console.WriteLine("Budget updated successfully.");
+    Pause();
+}
+
+void DeleteBudget()
+{
+    Console.WriteLine();
+    Console.WriteLine("=== Delete Budget ===");
+
+    if (!TryGetBudgetPeriod(out int year, out int month, out CurrencyCode currency))
+    {
+        Pause();
+        return;
+    }
+
+    var budget = budgetRepository.GetByMonthAndYear(month, year, currency);
+
+    if (budget == null)
+    {
+        Console.WriteLine("Budget not found.");
+        Pause();
+        return;
+    }
+
+    budgetRepository.Delete(month, year, currency);
+
+    Console.WriteLine("Budget deleted successfully.");
+    Pause();
+}
+
+bool TryGetBudgetPeriod(
+    out int year,
+    out int month,
+    out CurrencyCode currency)
+{
+    year = 0;
+    month = 0;
+    currency = default;
+
+    Console.Write("Enter year: ");
+
+    if (!int.TryParse(Console.ReadLine(), out year)
+        || year < 1 || year > 9999)
+    {
+        Console.WriteLine("Invalid year.");
+        return false;
+    }
+
+    Console.Write("Enter month (1-12): ");
+
+    if (!int.TryParse(Console.ReadLine(), out month)
+        || month < 1 || month > 12)
+    {
+        Console.WriteLine("Invalid month.");
+        return false;
+    }
+
+    Console.Write("Enter currency (NGN, USD, GBP, EUR): ");
+
+    string currencyInput = Console.ReadLine()?.Trim() ?? "";
+
+    if (!Enum.TryParse<CurrencyCode>(
+        currencyInput, true, out currency)
+        || !Enum.IsDefined(currency))
+    {
+        Console.WriteLine("Invalid currency.");
+        return false;
+    }
+
+    return true;
+}
+
 string FormatTransactionAmount(
     decimal amount,
     CurrencyCode currency)
